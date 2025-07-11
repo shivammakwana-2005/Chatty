@@ -16,6 +16,15 @@ const chatSchema = new mongoose.Schema(
       ref: "User",
       required: true,
     },
+    state: {
+      type: Number,
+      enum: [0, 1], // 0 - pending , 1 - complete
+      default: 1,
+    },
+    time: {
+      type: Date,
+      required: true,
+    },
   },
   { timestamps: true }
 );

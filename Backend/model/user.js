@@ -23,17 +23,26 @@ const userSchema = new mongoose.Schema(
     contacts: {
       type: [
         {
-          username: {
+          name: {
             type: String,
             required: true,
           },
-          mobile: {
-            type: String,
-            required: true,
+          info: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "User",
           },
         },
       ],
-      default:[]
+      default: [],
+    },
+    groups: {
+      type: [
+        {
+          type: mongoose.Schema.Types.ObjectId,
+          ref: "Group",
+        },
+      ],
+      default: [],
     },
   },
   { timestamps: true }

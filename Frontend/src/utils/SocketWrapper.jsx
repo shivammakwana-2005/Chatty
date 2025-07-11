@@ -6,31 +6,35 @@ export const SocketContext = createContext(null);
 
 function SocketWrapper({ children }) {
   const [mySocket, setMySocket] = useState(null);
-  const authStatus = useSelector((state) => state.auth.authStatus);
+  const userInfo = useSelector((state) => state.auth);
   const navigate = useNavigate();
 
   useEffect(() => {
     // init handshaking with server no async await needed becuase it runs in background
     // thats why we must have to listen on evnet to know staus
-    if (authStatus != true) {
+    if (userInfo.authStatus != true) {
       navigate("/login");
       return;
     }
 
-    const socket = io("http://localhost:3000");
+    const socket = io("http://localhost:3000", {
+      withCredentials: true,
+    });
 
     socket.on("connect", () => {
       console.log("socket id is : ", socket.id);
       setMySocket(socket);
+      socket.userInfo = userInfo;
+      socket.emit("active", { mobile: userInfo.mobile });
     });
 
     return () => {
       socket.disconnect();
       console.log("socket disconnected");
     };
-  }, [authStatus]);
+  }, [userInfo.authStatus]);
 
-  if(authStatus!=true) return null;
+  if (userInfo.authStatus != true) return null;
 
   return <SocketContext value={mySocket}>{children}</SocketContext>;
 }

@@ -31,6 +31,7 @@ function Login() {
           id: result.data.data._id,
           email: result.data.data.email,
           mobile: result.data.data.mobile,
+          username:result.data.data.username
         };
         dispatch(login(userInfo));
         navigate("/my-dashboard");
@@ -115,7 +116,7 @@ function Login() {
               to="/signup"
               className="text-blue-500 hover:underline font-medium"
             >
-              Already Have Account?
+              Don't Have Account?
             </Link>
           </form>
         </div>

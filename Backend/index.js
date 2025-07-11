@@ -6,13 +6,28 @@ import mongoose from "mongoose";
 import cors from "cors";
 import bodyParser from "body-parser";
 import cookieParser from "cookie-parser";
-import { User } from "./model/index.js";
+import { Chat, User } from "./model/index.js";
 import {
   getHash,
   compareHash,
   generateToken,
   verifyToken,
+  verifySocket,
 } from "./auth/index.js";
+import {
+  // checkStatus,
+  makeOffline,
+  makeOnline,
+  sendMsgToReceiver,
+  deleteMsg,
+  updateMsg,
+  addUserToGroup,
+  removeUserFromGroup,
+  sendMsgToGroup,
+  updateGroupMsg,
+  deleteGroupMsg,
+} from "./socket-server/socket-cb.js";
+import Group from "./model/group.js";
 
 const port = 3000;
 const corsOptions = {
@@ -60,19 +75,54 @@ app.use(bodyParser.json());
 // to parse cookie
 app.use(cookieParser());
 
+io.use(verifySocket);
+
 // Socket.io connection handler
 io.on("connection", (socket) => {
   console.log("A user connected with socket id ", socket.id);
 
+  socket.on("active", (payload) => {
+    makeOnline({ io, socket, payload });
+  });
+
   socket.on("sendMsg", (payload) => {
-    console.log(payload);
-    const { to, msg } = payload;
-    socket.to(to).emit("rm", { msg: msg });
-    console.log("msg sent to client");
+    sendMsgToReceiver({ socket, payload });
+  });
+
+  // socket.on("getStatus", (payload) => {
+  //   checkStatus({ io, socket, payload });
+  // });
+
+  socket.on("deleteMsg", (payload) => {
+    deleteMsg({ io, socket, payload });
+  });
+
+  socket.on("updateMsg", (payload) => {
+    updateMsg({ socket, payload });
+  });
+
+  socket.on("addToGroup", (payload) => {
+    addUserToGroup({ socket, payload });
+  });
+
+  socket.on("sendGroupMsg", (payload) => {
+    sendMsgToGroup({ socket, payload });
+  });
+
+  socket.on("updateGroupMsg", (payload) => {
+    updateGroupMsg({ socket, payload });
+  });
+
+  socket.on("deleteGroupMsg", (payload) => {
+    deleteGroupMsg({ socket, payload });
+  });
+
+  socket.on("removeFromGroup", () => {
+    removeUserFromGroup({ socket });
   });
 
   socket.on("disconnect", () => {
-    console.log("A user disconnected with socket id ", socket.id);
+    makeOffline({ socket });
   });
 });
 
@@ -153,15 +203,15 @@ app.post("/user/:userId/addToContact", verifyToken, async (req, res) => {
     return;
   }
 
-  const user = await User.findById(userId);
+  const user = await User.findById(userId).populate("contacts.info");
 
-  const isExist = user.contacts.some((el) => el.mobile === data.mobile);
+  const isExist = user.contacts.some((el) => el.info.mobile === data.mobile);
   if (isExist) {
     res.status(400).json({ msg: "Contact Already Exist" });
     return;
   }
 
-  user.contacts.push(data);
+  user.contacts.push({ name: data.username, info: dbUser });
   await user.save();
 
   res.status(200).json({ msg: "Added To Contact" });
@@ -170,9 +220,143 @@ app.post("/user/:userId/addToContact", verifyToken, async (req, res) => {
 app.get("/user/:userId/contacts", verifyToken, async (req, res) => {
   const userId = req.params.userId;
 
-  const dbUser = await User.findById(userId);
+  const dbUser = await User.findById(userId).populate({
+    path: "contacts.info",
+    select: "username mobile _id",
+  });
   const data = dbUser.contacts;
   res.status(200).json({ msg: "fetch Contacts Sucessfully", data: data });
+});
+
+app.post("/user/:userId/group/new", verifyToken, async (req, res) => {
+  const userId = req.params.userId;
+  const data = req.body.data;
+
+  const newGroup = new Group(data);
+  newGroup.members.push(userId);
+  await newGroup.save();
+
+  const dbUser = await User.findById(userId);
+  dbUser.groups.push(newGroup._id);
+  await dbUser.save();
+
+  data.members.forEach(async (mid) => {
+    const member = await User.findById(mid);
+    member.groups.push(newGroup._id);
+    await member.save();
+  });
+
+  res.status(200).json({ msg: "Group Created Sucessfully" });
+});
+
+app.get("/user/:userId/group", verifyToken, async (req, res) => {
+  const userId = req.params.userId;
+
+  const dbUser = await User.findById(userId).populate("groups");
+  if (!dbUser) {
+    res.status(404).json({ msg: "User not exist" });
+    return;
+  }
+  if (dbUser.groups.length > 0) {
+    res
+      .status(200)
+      .json({ msg: "Groups fetch sucessfully", data: dbUser.groups });
+    return;
+  }
+  res.status(200).json({ msg: "Groups fetch sucessfully", data: [] });
+});
+
+app.get("/user/group/:groupId/chats", verifyToken, async (req, res) => {
+  const groupId = req.params.groupId;
+
+  const result = await Chat.find({ to: groupId }).sort({ time: 1 });
+  console.log(result);
+
+  if (!result) {
+    res.status(404).json({ msg: "chat not found" });
+    return;
+  }
+  res
+    .status(200)
+    .json({ msg: "group chat retreived sucessfully", data: result });
+});
+
+app.get("/user/chats/:from/:to", async (req, res) => {
+  const { from, to } = req.params;
+
+  const result = await Chat.find({
+    $or: [
+      { from: from, to: to },
+      { from: to, to: from },
+    ],
+  }).sort({ time: 1 });
+
+  if (!result) {
+    res.status(500).json({ msg: "error while fethcing chats" });
+    return;
+  }
+
+  if (result.length > 0) {
+    res
+      .status(200)
+      .json({ msg: "retrive old chats sucessfully", data: result });
+  }
+
+  res.status(200).json({ msg: "retrive old chats sucessfully", data: [] });
+});
+
+app.get("/user/:userId/chats/pendingChats", verifyToken, async (req, res) => {
+  const userId = req.params.userId;
+
+  // Convert userId string to ObjectId
+  const objectUserId = new mongoose.Types.ObjectId(userId);
+
+  const result = await Chat.aggregate([
+    {
+      $match: {
+        $and: [{ to: objectUserId }, { state: 0 }],
+      },
+    },
+    {
+      $group: {
+        _id: "$from",
+        count: { $sum: 1 },
+      },
+    },
+    {
+      $lookup: {
+        from: "users",
+        localField: "_id",
+        foreignField: "_id",
+        as: "fromUser",
+      },
+    },
+    {
+      $unwind: "$fromUser",
+    },
+  ]);
+
+  res
+    .status(200)
+    .json({ msg: "pending chat count fetch sucessfully", data: result });
+});
+
+app.put("/user/:userId/chats/pendingChats", verifyToken, async (req, res) => {
+  const userId = req.params.userId;
+  const result = await Chat.updateMany(
+    { from: userId, to: req.id, state: 0 },
+    { state: 1 },
+    { runValidators: true }
+  );
+  if (!result) {
+    res
+      .status(500)
+      .json({ msg: "error while updating pending state of the chat" });
+    return;
+  }
+  res
+    .status(200)
+    .json({ msg: "pending state of chats updated to complete state" });
 });
 
 app.get("/user/logout", verifyToken, (req, res) => {

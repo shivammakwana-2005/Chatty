@@ -10,6 +10,9 @@ import authLayout from "./layout/authLayout";
 import ChatBox from "./user/ChatBox";
 import UserDashBoard from "./user/UserDashBoard";
 import Profile from "./user/Profile";
+import CreateGroup from "./user/CreateGroup";
+import AllGroups from "./user/AllGroups";
+import GroupChat from "./user/GroupChat";
 
 export {
   Login,
@@ -21,5 +24,8 @@ export {
   ChatBox,
   UserDashBoard,
   Profile,
-  AddContact
+  AddContact,
+  CreateGroup,
+  AllGroups,
+  GroupChat
 };

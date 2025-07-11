@@ -12,7 +12,6 @@ export const generateToken = (data) => {
 
 export const verifyToken = (req, res, next) => {
   const token = req.cookies.token;
-  console.log(token);
 
   if (!token) {
     res.status(404).json({ msg: "Tokne Not Found!!" });
@@ -20,7 +19,6 @@ export const verifyToken = (req, res, next) => {
   }
 
   const result = jwt.verify(token, secret);
-  console.log(result);
 
   if (!result) {
     res.status(404).json({ msg: "Token Not Valid!!" });
@@ -30,5 +28,25 @@ export const verifyToken = (req, res, next) => {
   req.id = result._id;
   req.email = result.email;
   req.mobile = result.mobile;
+  next();
+};
+
+export const verifySocket = (socket, next) => {
+  const myCookie = socket.handshake.headers.cookie;
+
+  if (!myCookie || !myCookie.startsWith("token=")) {
+    next(new Error("token not found"));
+    return;
+  }
+
+  const token = myCookie.slice(6);
+  const result = jwt.verify(token, secret);
+
+  if (!result) {
+    next(new Error("token not valid"));
+    return;
+  }
+  socket.db_id = result._id;
+  socket.mobile = result.mobile;
   next();
 };

@@ -14,6 +14,9 @@ import {
   Profile,
   Home,
   AddContact,
+  CreateGroup,
+  AllGroups,
+  GroupChat
 } from "./components/index.js";
 
 createRoot(document.getElementById("root")).render(
@@ -30,6 +33,9 @@ createRoot(document.getElementById("root")).render(
             <Route path="chat" element={<ChatBox />} />
             <Route path="profile" element={<Profile />} />
             <Route path="new-contact" element={<AddContact />} />
+            <Route path="new-group" element={<CreateGroup />} />
+            <Route path="my-groups" element={<AllGroups />} />
+            <Route path="groupChat" element={<GroupChat />} />
           </Route>
         </Routes>
       </BrowserRouter>

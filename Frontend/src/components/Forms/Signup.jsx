@@ -17,6 +17,7 @@ function Signup() {
   const navigate = useNavigate();
 
   const signupUser = async (data) => {
+    data.username = data.username.trim();
     try {
       const result = await axios.post(
         `${BackendUrl}/user/signup`,
@@ -32,6 +33,7 @@ function Signup() {
           id: result.data.data._id,
           email: result.data.data.email,
           mobile: result.data.data.mobile,
+          username: result.data.data.username,
         };
         dispatch(login(userInfo));
         navigate("/my-dashboard");
