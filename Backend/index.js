@@ -1,7 +1,12 @@
 import express from "express";
 import { createServer } from "http";
 import { Server } from "socket.io";
-import { redisClient } from "./utils/index.js";
+import {
+  redisClient,
+  upload,
+  uploadMultipleFiles,
+  deleteFromCloudinary,
+} from "./utils/index.js";
 import mongoose from "mongoose";
 import cors from "cors";
 import bodyParser from "body-parser";
@@ -26,6 +31,8 @@ import {
   sendMsgToGroup,
   updateGroupMsg,
   deleteGroupMsg,
+  sendFileToReceiver,
+  delelteFile
 } from "./socket-server/socket-cb.js";
 import Group from "./model/group.js";
 
@@ -119,6 +126,14 @@ io.on("connection", (socket) => {
 
   socket.on("removeFromGroup", () => {
     removeUserFromGroup({ socket });
+  });
+
+  socket.on("sendFiles", (payload) => {
+    sendFileToReceiver({ socket, payload });
+  });
+
+  socket.on("deleteFile", (payload) => {
+    delelteFile({ socket, payload });
   });
 
   socket.on("disconnect", () => {
@@ -300,9 +315,39 @@ app.get("/user/chats/:from/:to", async (req, res) => {
     res
       .status(200)
       .json({ msg: "retrive old chats sucessfully", data: result });
+    return;
   }
 
   res.status(200).json({ msg: "retrive old chats sucessfully", data: [] });
+});
+
+app.post(
+  "/user/chats/files",
+  verifyToken,
+  upload.array("files", 10),
+  async (req, res) => {
+    const imgData = await uploadMultipleFiles(req.files);
+    const data = JSON.parse(req.body.data);
+
+    const dataArr = imgData.map((img) => {
+      return { ...data, image: img };
+    });
+    const result = await Chat.insertMany(dataArr);
+
+    res.status(200).json({ msg: "image saved sucessfully", data: result });
+  }
+);
+
+app.post("/user/chats/file", verifyToken, async (req, res) => {
+  const data = req.body.data;
+  const ids = [];
+  ids.push(data.image.public_id);
+  const result = await deleteFromCloudinary(ids);
+  const dbResult = await Chat.findByIdAndDelete(data._id);
+  console.log(dbResult);
+  console.log(result);
+
+  res.status(200).json({ msg: "image delete sucessfully" });
 });
 
 app.get("/user/:userId/chats/pendingChats", verifyToken, async (req, res) => {

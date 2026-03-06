@@ -25,6 +25,39 @@ const chatSchema = new mongoose.Schema(
       type: Date,
       required: true,
     },
+    image: {
+      type: {
+        original_filename: {
+          type: String,
+          required: true,
+        },
+        secure_url: {
+          type: String,
+          required: true,
+        },
+        url: {
+          type: String,
+        },
+        public_id: {
+          type: String,
+          required: true,
+        },
+        bytes: {
+          type: Number,
+          required: true,
+        },
+        format: {
+          type: String,
+          required: true,
+        },
+        height: {
+          type: Number,
+        },
+        width: {
+          type: Number,
+        },
+      },
+    },
   },
   { timestamps: true }
 );

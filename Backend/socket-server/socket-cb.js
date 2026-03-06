@@ -72,7 +72,7 @@ const updateMsg = async ({ socket, payload }) => {
   const { oldChatObj, updatedMsg, receiverMobile } = payload;
 
   if (receiverMobile == null || receiverMobile == undefined) {
-    console.log("error while deleteing msg receiver mobie no not get");
+    console.log("error while deleteing msg receiver mobile number not get");
     return;
   }
 
@@ -169,11 +169,35 @@ const updateGroupMsg = async ({ socket, payload }) => {
 
 const deleteGroupMsg = async ({ socket, payload }) => {
   const { msgPayload } = payload;
-  socket
-    .to(socket.roomName)
-    .emit("deleteGroupMsgReceiver", { msgPayload });
+  socket.to(socket.roomName).emit("deleteGroupMsgReceiver", { msgPayload });
 
   const result = await Chat.findByIdAndDelete(msgPayload._id);
+};
+
+const sendFileToReceiver = async ({ socket, payload }) => {
+  const { chatFiles, receiverMobile } = payload;
+  if (receiverMobile == null || receiverMobile == undefined) {
+    console.log("error while deleteing msg receiver mobile number not get");
+    return;
+  }
+
+  const receiverSocketId = await redisClient.get(receiverMobile);
+  if (receiverSocketId) {
+    socket.to(receiverSocketId).emit("receiveFiles", { chatFiles });
+  }
+};
+
+const delelteFile = async ({ socket, payload }) => {
+  const { chatObj, receiverMobile } = payload;
+  if (receiverMobile == null || receiverMobile == undefined) {
+    console.log("error while deleteing msg receiver mobile number not get");
+    return;
+  }
+
+  const receiverSocketId = await redisClient.get(receiverMobile);
+  if (receiverSocketId) {
+    socket.to(receiverSocketId).emit("deleteFileReceiver", { chatObj });
+  }
 };
 
 export {
@@ -187,5 +211,7 @@ export {
   removeUserFromGroup,
   sendMsgToGroup,
   updateGroupMsg,
-  deleteGroupMsg
+  deleteGroupMsg,
+  sendFileToReceiver,
+  delelteFile
 };
